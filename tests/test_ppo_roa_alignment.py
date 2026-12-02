@@ -7,12 +7,43 @@ from unittest.mock import patch
 import torch
 import torch.nn as nn
 from tensordict import TensorDict
+from torchrl.data import Composite, Unbounded
 
 from active_adaptation.learning.ppo.common import DONE_KEY, GAE, REWARD_KEY, TERM_KEY
 from mimic_lite_learning.ppo_roa import PPOConfig, PPOROA
 
 
 class PPOROAAlignmentTest(unittest.TestCase):
+    def test_rollout_values_are_required_only_for_ppo_phases(self) -> None:
+        env = SimpleNamespace(
+            cfg=SimpleNamespace(reward={"tracking": {}}),
+            action_manager=SimpleNamespace(action_dim=2, joint_names=["a", "b"]),
+        )
+        for phase in ("train", "adapt", "finetune"):
+            with self.subTest(phase=phase):
+                cfg = PPOConfig(
+                    phase=phase,
+                    opt="adam",
+                    latent_dim=4,
+                    encoder_teacher_dims=(8,),
+                    encoder_student_dims=(8,),
+                    actor_hidden_dims=(8,),
+                    critic_hidden_dims=(8,),
+                )
+                policy = PPOROA(
+                    cfg=cfg,
+                    observation_spec=Composite(
+                        {key: Unbounded(shape=(4,)) for key in cfg.in_keys}
+                    ),
+                    action_spec=Composite(action=Unbounded(shape=(2,))),
+                    reward_spec=Unbounded(shape=(1,)),
+                    device=torch.device("cpu"),
+                    env=env,
+                )
+                self.assertEqual(
+                    getattr(policy, "requires_rollout_value", True), phase != "adapt"
+                )
+
     def test_multigroup_rewards_are_concatenated_before_gae(self) -> None:
         policy = object.__new__(PPOROA)
         nn.Module.__init__(policy)
