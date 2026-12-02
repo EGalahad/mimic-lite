@@ -212,6 +212,7 @@ class PPOROA(PPOBase):
         self.entropy_decay_start = self.cfg.entropy_decay_start * total_iters
         self.entropy_decay_end = self.cfg.entropy_decay_end * total_iters
         assert self.cfg.phase in ["train", "adapt", "finetune"]
+        self.requires_rollout_value = self.cfg.phase != "adapt"
 
         self.desired_kl = self.cfg.desired_kl
         self.clip_param = self.cfg.clip_param
